@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Parakeet AI — Live Interview Copilot</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: { surface: '#0B0F17', card: '#131A26', elevated: '#1B2434', accent: '#10B981' }
+        }
+      }
+    };
+  <\/script>
+  <style>
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #273348; border-radius: 9999px; }
+    .drawer-enter { transform: translateX(100%); }
+    .drawer-open { transform: translateX(0); }
+    @keyframes micPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(16,185,129,.55); } 50% { box-shadow: 0 0 0 10px rgba(16,185,129,0); } }
+    .mic-pulsing { animation: micPulse 1.6s infinite; }
+  </style>
+</head>
+<body class="bg-surface text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden">
+  <div class="min-h-screen flex flex-col max-w-2xl mx-auto relative">
+    <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg>
+        </div>
+        <div><h1 class="text-base font-bold tracking-tight text-white leading-tight">Parakeet AI</h1><div class="flex items-center gap-1.5 text-xs text-slate-400"><span id="statusDot" class="w-2 h-2 rounded-full bg-slate-500"></span><span id="statusText">Ready to listen</span></div></div>
+      </div>
+      <button id="openSettingsBtn" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-elevated hover:bg-slate-700/80 active:scale-95 transition border border-slate-700/70 text-xs font-medium text-slate-200"><span>Context</span><span id="contextBadge" class="hidden w-2 h-2 rounded-full bg-emerald-400"></span></button>
+    </header>
+
+    <div id="alertBanner" class="hidden mx-4 mt-3 p-3 rounded-xl border text-xs font-medium flex items-start justify-between gap-2"><div class="flex items-start gap-2"><span id="alertMessage"></span></div><button id="dismissAlertBtn" type="button">✕</button></div>
+
+    <main class="flex-1 flex flex-col px-4 pt-3 pb-36 gap-4">
+      <section class="bg-card border border-slate-800 rounded-2xl p-3.5 shadow-lg">
+        <div class="flex items-center justify-between mb-2"><div class="flex items-center gap-2"><span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Transcript</span><span id="interimBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Hearing audio...</span></div><button id="clearTranscriptBtn" type="button" class="text-xs font-medium text-slate-400 hover:text-rose-400 px-2 py-1 rounded-lg">Clear</button></div>
+        <textarea id="transcriptInput" rows="3" placeholder="Tap 'Listen' to transcribe the interviewer live — or type a question here..." class="w-full bg-surface/80 text-slate-100 placeholder-slate-500 text-sm leading-relaxed rounded-xl p-3 border border-slate-800 focus:border-emerald-500/60 focus:outline-none resize-none"></textarea>
+        <div id="interimContainer" class="hidden mt-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300 italic truncate"><span id="interimText"></span></div>
+      </section>
+
+      <section class="flex-1 flex flex-col gap-3">
+        <div class="flex items-center justify-between px-1"><h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">AI Answers</h2><span id="activeStyleLabel" class="text-[11px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">Concise Bullets</span></div>
+        <div id="emptyFeedState" class="bg-card/50 border border-dashed border-slate-800 rounded-2xl p-6 text-center"><p class="text-sm font-medium text-slate-300">No answers generated yet</p><p class="text-xs text-slate-500 mt-2">Add context, tap Listen, and hit Get Answer.</p></div>
+        <div id="answersFeed" class="flex flex-col gap-3"></div>
+      </section>
+    </main>
+
+    <div class="fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-surface via-surface/95 to-transparent pt-6 pb-4 px-4"><div class="max-w-2xl mx-auto flex items-center gap-3">
+      <button id="toggleListenBtn" type="button" class="flex items-center justify-center gap-2 px-4 py-4 rounded-2xl bg-elevated border border-slate-700 text-slate-100 font-semibold text-sm shrink-0 min-w-[124px]"><span id="micIconWrap">🎤</span><span id="listenBtnLabel">Listen</span></button>
+      <button id="getAnswerBtn" type="button" class="flex-1 flex items-center justify-center gap-2 py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold text-base disabled:opacity-50"><span id="getAnswerLabel">Get Answer</span></button>
+    </div></div>
+  </div>
+
+  <div id="settingsBackdrop" class="fixed inset-0 z-40 bg-black/70 hidden opacity-0 transition-opacity duration-200"></div>
+  <aside id="settingsDrawer" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-card border-l border-slate-800 flex flex-col drawer-enter transition-transform duration-250 ease-out" aria-hidden="true">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between"><div><h2 class="text-base font-bold text-white">Context & Settings</h2><p class="text-xs text-slate-400">Saved locally on your device</p></div><button id="closeSettingsBtn" type="button" class="p-2 rounded-xl bg-elevated">✕</button></div>
+    <div class="flex-1 overflow-y-auto p-5 flex flex-col gap-5">
+      <div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Answer Style</label><div class="grid grid-cols-1 gap-2" id="styleSelector">
+        <button type="button" data-style="Concise Bullets" class="style-opt text-left p-3 rounded-xl border border-slate-800"><strong class="text-sm">Concise Bullets</strong></button>
+        <button type="button" data-style="STAR Method" class="style-opt text-left p-3 rounded-xl border border-slate-800"><strong class="text-sm">STAR Method</strong></button>
+        <button type="button" data-style="Technical Deep-Dive" class="style-opt text-left p-3 rounded-xl border border-slate-800"><strong class="text-sm">Technical Deep-Dive</strong></button>
+      </div></div>
+      <div><label for="resumeInput" class="block text-xs text-slate-400 mb-2">Your Resume / Skills</label><textarea id="resumeInput" rows="5" class="w-full bg-surface text-slate-100 text-xs rounded-xl p-3 border border-slate-800"></textarea></div>
+      <div><label for="jdInput" class="block text-xs text-slate-400 mb-2">Job Description / Target Role</label><textarea id="jdInput" rows="4" class="w-full bg-surface text-slate-100 text-xs rounded-xl p-3 border border-slate-800"></textarea></div>
+      <div><label for="apiKeyInput" class="block text-xs text-slate-400 mb-1.5">Gemini API Key <span class="text-slate-500">(optional)</span></label><input id="apiKeyInput" type="password" autocomplete="off" placeholder="AIza..." class="w-full bg-surface text-slate-100 text-xs rounded-xl p-3 border border-slate-800" /><p class="text-[11px] text-slate-500 mt-1.5">Your key is stored only in this browser's local storage.</p></div>
+    </div>
+    <div class="p-4 border-t border-slate-800"><button id="saveSettingsBtn" type="button" class="w-full py-3.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm">Save Context & Settings</button></div>
+  </aside>
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-elevated border border-slate-700 text-xs font-semibold opacity-0 pointer-events-none transition-opacity">Saved</div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'parakeet_ai_settings_v1';
+      let settings = { resume:'', jd:'', style:'Concise Bullets', apiKey:'' };
+      let recognition=null, isListening=false, isGenerating=false, speechSupported=false;
+
+      const $ = id => document.getElementById(id);
+      const els = ['statusDot','statusText','alertBanner','alertMessage','dismissAlertBtn','transcriptInput','interimContainer','interimText','interimBadge','clearTranscriptBtn','toggleListenBtn','listenBtnLabel','micIconWrap','getAnswerBtn','getAnswerLabel','answersFeed','emptyFeedState','activeStyleLabel','contextBadge','openSettingsBtn','closeSettingsBtn','saveSettingsBtn','settingsBackdrop','settingsDrawer','resumeInput','jdInput','apiKeyInput','toast'].reduce((o,id)=>(o[id]=$(id),o),{});
+
+      function showToast(msg){ els.toast.textContent=msg; els.toast.classList.remove('opacity-0'); els.toast.classList.add('opacity-100'); setTimeout(()=>{els.toast.classList.remove('opacity-100');els.toast.classList.add('opacity-0')},2000); }
+      function showAlert(msg,type='error'){ els.alertMessage.textContent=msg; els.alertBanner.classList.remove('hidden','bg-rose-500/15','border-rose-500/30','text-rose-300','bg-amber-500/15','border-amber-500/30','text-amber-300'); els.alertBanner.classList.add(type==='warning'?'bg-amber-500/15':'bg-rose-500/15',type==='warning'?'border-amber-500/30':'border-rose-500/30',type==='warning'?'text-amber-300':'text-rose-300'); }
+      function hideAlert(){ els.alertBanner.classList.add('hidden'); }
+      els.dismissAlertBtn.addEventListener('click',hideAlert);
+
+      function updateContextBadge(){ els.contextBadge.classList.toggle('hidden',!(settings.resume||settings.jd)); }
+      function updateStyleUI(selected){ settings.style=selected; els.activeStyleLabel.textContent=selected; document.querySelectorAll('.style-opt').forEach(b=>{ const on=b.dataset.style===selected; b.classList.toggle('bg-emerald-500/10',on); b.classList.toggle('border-emerald-500/60',on); }); }
+      document.querySelectorAll('.style-opt').forEach(b=>b.addEventListener('click',()=>updateStyleUI(b.dataset.style)));
+
+      function loadSettings(){ try{ settings={...settings,...JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')}; }catch(e){} els.resumeInput.value=settings.resume||''; els.jdInput.value=settings.jd||''; els.apiKeyInput.value=settings.apiKey||''; updateStyleUI(settings.style); updateContextBadge(); }
+      function saveSettings(){ settings.resume=els.resumeInput.value.trim(); settings.jd=els.jdInput.value.trim(); settings.apiKey=els.apiKeyInput.value.trim(); try{localStorage.setItem(STORAGE_KEY,JSON.stringify(settings));}catch(e){} updateContextBadge(); closeDrawer(); showToast('Context saved'); }
+
+      function openDrawer(){ els.settingsBackdrop.classList.remove('hidden'); requestAnimationFrame(()=>{els.settingsBackdrop.classList.remove('opacity-0');els.settingsDrawer.classList.remove('drawer-enter');els.settingsDrawer.classList.add('drawer-open');els.settingsDrawer.setAttribute('aria-hidden','false');}); }
+      function closeDrawer(){ els.settingsBackdrop.classList.add('opacity-0'); els.settingsDrawer.classList.remove('drawer-open'); els.settingsDrawer.classList.add('drawer-enter'); els.settingsDrawer.setAttribute('aria-hidden','true'); setTimeout(()=>els.settingsBackdrop.classList.add('hidden'),220); }
+      els.openSettingsBtn.addEventListener('click',openDrawer); els.closeSettingsBtn.addEventListener('click',closeDrawer); els.settingsBackdrop.addEventListener('click',closeDrawer); els.saveSettingsBtn.addEventListener('click',saveSettings);
+
+      function initSpeech(){ const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR){speechSupported=false;showAlert('Live speech recognition is not supported. Use Chrome on desktop/Android, or type manually.','warning');return;} speechSupported=true; recognition=new SR(); recognition.continuous=true; recognition.interimResults=true; recognition.lang='en-US'; recognition.onstart=()=>updateListeningUI(true); recognition.onresult=e=>{let finalChunk='',interimChunk='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalChunk+=t.trim()+' ';else interimChunk+=t;}if(finalChunk){const cur=els.transcriptInput.value;els.transcriptInput.value=cur+(cur&&!/\s$/.test(cur)?' ':'')+finalChunk;}if(interimChunk){els.interimText.textContent=interimChunk;els.interimContainer.classList.remove('hidden');els.interimBadge.classList.remove('hidden')}else{els.interimContainer.classList.add('hidden');els.interimBadge.classList.add('hidden')}}; recognition.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){isListening=false;updateListeningUI(false);showAlert('Microphone permission denied. Allow mic access or type the question manually.');}}; recognition.onend=()=>{els.interimContainer.classList.add('hidden');els.interimBadge.classList.add('hidden');if(isListening){try{recognition.start()}catch(e){}}else updateListeningUI(false)}; }
+      function updateListeningUI(active){ if(active){els.statusDot.className='w-2 h-2 rounded-full bg-emerald-400 animate-pulse';els.statusText.textContent='Listening live...';els.toggleListenBtn.classList.add('bg-emerald-500/20','border-emerald-500/60','mic-pulsing');els.listenBtnLabel.textContent='Stop';els.micIconWrap.textContent='■';}else{els.statusDot.className='w-2 h-2 rounded-full bg-slate-500';els.statusText.textContent='Ready to listen';els.toggleListenBtn.classList.remove('bg-emerald-500/20','border-emerald-500/60','mic-pulsing');els.listenBtnLabel.textContent='Listen';els.micIconWrap.textContent='🎤';} }
+      els.toggleListenBtn.addEventListener('click',()=>{if(!speechSupported){showAlert('Use Chrome or Edge for live speech recognition, or type manually.','warning');els.transcriptInput.focus();return;}hideAlert();if(isListening){isListening=false;try{recognition.stop()}catch(e){}updateListeningUI(false);}else{isListening=true;try{recognition.start()}catch(e){isListening=false;updateListeningUI(false);showAlert('Could not start the microphone. Please try again.')}}});
+      els.clearTranscriptBtn.addEventListener('click',()=>{els.transcriptInput.value='';els.interimText.textContent='';els.interimContainer.classList.add('hidden');showToast('Transcript cleared');});
+
+      async function fetchWithBackoff(url,options,maxRetries=3){let delay=1000;for(let attempt=0;attempt<=maxRetries;attempt++){try{const r=await fetch(url,options);if(r.ok)return await r.json();if(r.status===429||r.status>=500){if(attempt<maxRetries){await new Promise(x=>setTimeout(x,delay));delay*=2;continue;}}const d=await r.json().catch(()=>({}));throw new Error(d?.error?.message||`API Error (${r.status})`);}catch(e){if(attempt===maxRetries)throw e;await new Promise(x=>setTimeout(x,delay));delay*=2;}}}
+
+      function buildPrompt(){let p=`You are a real-time interview copilot. Answer the latest interviewer question in first person as the candidate. Keep the answer concise and easy to speak. Use bold and bullet points. Style: ${settings.style}.`;if(settings.resume)p+=`\nCandidate resume/skills:\n${settings.resume}`;if(settings.jd)p+=`\nTarget role/job description:\n${settings.jd}`;return p;}
+
+      async function generateAnswer(){if(isGenerating)return;const combined=(els.transcriptInput.value+' '+els.interimText.textContent).trim();if(!combined){showAlert('No question detected yet. Tap Listen or type a question first.','warning');return;}hideAlert();isGenerating=true;els.getAnswerBtn.disabled=true;els.getAnswerLabel.textContent='Thinking...';const recent=combined.length>1200?'...' + combined.slice(-1200):combined;try{const key=settings.apiKey||'';if(!key)throw new Error('Add a Gemini API key in Context. Get a key from Google AI Studio.');const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`;const result=await fetchWithBackoff(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:`Live Interview Transcript:\n"${recent}"\n\nAnswer the interviewer's most recent question.`}]}],systemInstruction:{parts:[{text:buildPrompt()}]}})});const text=result?.candidates?.[0]?.content?.parts?.[0]?.text;if(!text)throw new Error('The API returned an empty response.');prependAnswer(recent,text,settings.style);}catch(e){showAlert(`Could not generate answer: ${e.message}`);}finally{isGenerating=false;els.getAnswerBtn.disabled=false;els.getAnswerLabel.textContent='Get Answer';}}
+      els.getAnswerBtn.addEventListener('click',generateAnswer);
+
+      function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+      function formatAnswer(md){let html='',inList=false;md.split('\n').filter(l=>l.trim()).forEach(raw=>{let line=escapeHtml(raw.trim()).replace(/\*\*(.+?)\*\*/g,'<strong class="text-white">$1</strong>');if(/^[-*•]\s+/.test(line)){if(!inList){html+='<ul class="space-y-2 my-2">';inList=true;}html+=`<li class="text-sm text-slate-200">• ${line.replace(/^[-*•]\s+/,'')}</li>`;}else{if(inList){html+='</ul>';inList=false;}html+=`<p class="text-sm text-slate-200 my-2">${line}</p>`;}});if(inList)html+='</ul>';return html||'<p class="text-sm text-slate-200">No answer.</p>'}
+      function copyText(text){const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy');showToast('Answer copied')}catch(e){showToast('Copy failed')}document.body.removeChild(t);}
+      function prependAnswer(question,answer,style){els.emptyFeedState.classList.add('hidden');const card=document.createElement('article');card.className='bg-card border border-slate-800 rounded-2xl p-4 shadow-lg';const short=question.length>90?question.slice(-90):question;card.innerHTML=`<div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800"><span class="text-[10px] text-emerald-400">${escapeHtml(style)}</span><button type="button" class="copy-btn text-xs px-2 py-1 rounded-lg bg-elevated">Copy</button></div><p class="text-xs text-slate-400 italic mb-2">“${escapeHtml(short)}”</p><div>${formatAnswer(answer)}</div>`;card.querySelector('.copy-btn').addEventListener('click',()=>copyText(answer));els.answersFeed.prepend(card);}
+
+      loadSettings();initSpeech();
+    })();
+  <\/script>
+</body>
+</html>
